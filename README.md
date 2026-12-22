@@ -1,0 +1,19 @@
+# EFC Workshop
+
+Browse community assets at [EFC Workshop](https://embodied-fc.github.io/workshop/). Workshop lists assets for EFC Studio, Lab and Arena: teams, tactics, skills, models, stadiums, replays, datasets, and more. Each listing points to an immutable Git commit in its creator's repository. Large files stay in that repository's GitHub Releases.
+
+`catalog.json` is the generated public index for Workshop clients. The first listings link to the official **EFC Starter Team** and **Walk Starter**. `NOASSERTION` means their source does not state a license; it does not grant redistribution rights.
+
+To add or update an asset, [publish its metadata in your own repository, then open a catalog pull request](CONTRIBUTING.md). For a local preview of catalog changes, run `python3 scripts/workshop_catalog.py` and open the resulting `catalog.json`; the website and Studio show the published catalog.
+
+```sh
+python3 scripts/workshop_catalog.py          # rebuild catalog.json
+python3 scripts/workshop_catalog.py --check  # verify the generated file
+python3 -I -m unittest discover -s tests      # run without fetching author assets
+```
+
+Workshop's automated check validates listing data. It does not run projects or certify downloads or images. See the [trust model](SECURITY.md).
+
+An optional strategy image is only for `team` assets in Arena Quick Game. It is pinned by GHCR digest, declares its own source build revision, and uses the Arena Pilot stdio JSON protocol. See the [image and OCI label contract](CONTRIBUTING.md#team-strategy-images). It does not qualify for League or real hardware.
+
+Workshop normally publishes an updated index after a merge. Maintainers can also dispatch the **Workshop catalog** workflow on `main` to regenerate it.

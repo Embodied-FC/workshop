@@ -1,0 +1,105 @@
+name: Workshop catalog
+
+on:
+  pull_request_target:
+    branches: [main]
+    types: [opened, reopened, synchronize, ready_for_review]
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  catalog:
+    if: github.event_name == 'pull_request_target' || github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    defaults:
+      run:
+        shell: bash
+    outputs:
+      catalog-sha: ${{ steps.generate.outputs.catalog-sha }}
+    steps:
+      - name: Check out the trusted catalog tools
+        uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+        with:
+          ref: ${{ github.event.pull_request.base.sha || github.sha }}
+          persist-credentials: false
+          fetch-depth: 0
+      - name: Read the submission from Git objects
+        if: github.event_name == 'pull_request_target'
+        env:
+          PR_NUMBER: ${{ github.event.pull_request.number }}
+          PR_HEAD: ${{ github.event.pull_request.head.sha }}
+        run: |
+          [[ "$PR_NUMBER" =~ ^[0-9]+$ && "$PR_HEAD" =~ ^[a-f0-9]{40}$ ]]
+          git fetch --no-tags --no-recurse-submodules origin "refs/pull/${PR_NUMBER}/head"
+          test "$(git rev-parse FETCH_HEAD)" = "$PR_HEAD"
+          python3 -I scripts/workshop_catalog.py --check-pr "$(git rev-parse HEAD)" "$PR_HEAD"
+      - name: Test and generate the catalog on main
+        id: generate
+        if: github.event_name != 'pull_request_target'
+        run: |
+          python3 -I -m unittest discover -s tests
+          python3 -I scripts/workshop_catalog.py
+          if ! git diff --quiet -- catalog.json; then
+            checksum="$(sha256sum catalog.json | cut -d ' ' -f 1)"
+            printf 'catalog-sha=%s\n' "$checksum" >> "$GITHUB_OUTPUT"
+          fi
+      - name: Store the generated catalog for publication
+        if: steps.generate.outputs.catalog-sha != ''
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: generated-workshop-catalog
+          path: catalog.json
+          if-no-files-found: error
+          retention-days: 1
+
+  publish:
+    # The write token is only for main pushes. This job runs no project scripts.
+    if: github.event_name != 'pull_request_target' && github.ref == 'refs/heads/main' && needs.catalog.outputs.catalog-sha != ''
+    needs: catalog
+    permissions:
+      contents: write
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - name: Check out the main commit that generated the catalog
+        uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+        with:
+          ref: ${{ github.sha }}
+      - name: Get the generated catalog from this run
+        uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
+        with:
+          name: generated-workshop-catalog
+          path: ${{ runner.temp }}/generated-workshop-catalog
+      - name: Commit the catalog with a fast-forward push
+        env:
+          EXPECTED_CATALOG_SHA: ${{ needs.catalog.outputs.catalog-sha }}
+          EXPECTED_MAIN: ${{ github.sha }}
+        run: |
+          [[ "$EXPECTED_CATALOG_SHA" =~ ^[a-f0-9]{64}$ ]]
+          git fetch --no-tags --no-recurse-submodules origin main
+          MAIN="$(git rev-parse FETCH_HEAD)"
+          if [[ "$MAIN" != "$EXPECTED_MAIN" ]]; then
+            echo "Main advanced; the new commit's workflow will regenerate the catalog."
+            exit 0
+          fi
+          test "$(git rev-parse HEAD)" = "$EXPECTED_MAIN"
+          CATALOG="$RUNNER_TEMP/generated-workshop-catalog/catalog.json"
+          [[ -f "$CATALOG" && ! -L "$CATALOG" && -f catalog.json && ! -L catalog.json ]]
+          CHECKSUM="$(sha256sum "$CATALOG" | cut -d ' ' -f 1)"
+          test "$CHECKSUM" = "$EXPECTED_CATALOG_SHA"
+          cp -- "$CATALOG" catalog.json
+          git -c core.hooksPath=/dev/null add -- catalog.json
+          test "$(git diff --cached --name-only)" = catalog.json
+          git -c core.hooksPath=/dev/null \
+            -c user.name='github-actions[bot]' \
+            -c user.email='41898282+github-actions[bot]@users.noreply.github.com' \
+            commit -m 'Regenerate Workshop catalog'
+          git -c core.hooksPath=/dev/null push origin HEAD:refs/heads/main
