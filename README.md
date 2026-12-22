@@ -17,3 +17,7 @@ Workshop's automated check validates listing data. It does not run projects or c
 An optional strategy image is only for `team` assets in Arena Quick Game. It is pinned by GHCR digest, declares its own source build revision, and uses the Arena Pilot stdio JSON protocol. See the [image and OCI label contract](CONTRIBUTING.md#team-strategy-images). It does not qualify for League or real hardware.
 
 Workshop normally publishes an updated index after a merge. Maintainers can also dispatch the **Workshop catalog** workflow on `main` to regenerate it.
+
+## License
+
+Content in this repository owned by Embodied FC contributors is licensed under [MITNC-1.0](LICENSE). Community assets listed in the catalog and third-party materials are governed by their own licenses; this repository does not grant rights to them. Check each asset's source and license before use.
