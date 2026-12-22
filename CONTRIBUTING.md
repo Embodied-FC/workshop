@@ -43,3 +43,7 @@ Contributors should keep their PR to `entries/<id>.json`. Submit catalog tooling
 An optional `image` is only for a `team` asset's Arena Quick Game strategy. Build the strategy from a source commit and pin the resulting GHCR image by digest (`ghcr.io/OWNER/IMAGE@sha256:<64 lowercase hex characters>`). In a later commit, record this reference as `image` and the commit used to build it as `imageRevision` (40 lowercase hex characters). The entry's `revision` pins that later commit with the manifest.
 
 Set the image labels `org.opencontainers.image.source` to the canonical `repository`, `org.opencontainers.image.revision` to `imageRevision` and `org.embodied-fc.arena.pilot-protocol` to `1`. The strategy uses the Arena Pilot stdio JSON protocol. This does not qualify the image for League or real hardware. The catalog validator checks the reference format; it does not fetch or run the image.
+
+## Playable opponents
+
+See the [Quick Game policy protocol and sample](docs/quick-game-pilot.md). This is optional. A source-only asset is discoverable without a container image.
