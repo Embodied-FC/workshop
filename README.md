@@ -4,7 +4,9 @@ Browse community assets at [EFC Workshop](https://embodied-fc.github.io/workshop
 
 `catalog.json` is the generated public index for Workshop clients. The first listings link to the official **EFC Starter Team** and **Walk Starter**. `NOASSERTION` means their source does not state a license; it does not grant redistribution rights.
 
-To add or update an asset, [publish its metadata in your own repository, then open a catalog pull request](CONTRIBUTING.md). For a local preview of catalog changes, run `python3 scripts/workshop_catalog.py` and open the resulting `catalog.json`; the website and Studio show the published catalog.
+Any asset can declare [Studio SDK nodes](CONTRIBUTING.md#studio-sdk-nodes). Studio builds with Workshop node installation use the declared Python module or provide a local path node for assets without one. The catalog validates the source file as text without executing it.
+
+To add or update an asset, [publish its metadata in your own repository, then open a catalog pull request](CONTRIBUTING.md). For a local preview of catalog changes, run `python3 scripts/workshop_catalog.py` and open the resulting `catalog.json`; the website and compatible Studio builds show the published catalog.
 
 ```sh
 python3 scripts/workshop_catalog.py          # rebuild catalog.json

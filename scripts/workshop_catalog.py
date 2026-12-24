@@ -16,7 +16,11 @@ ROOT = Path(__file__).resolve().parent.parent
 MAX_ENTRY_BYTES = 24 * 1024
 MAX_CATALOG_BYTES = 16 * 1024 * 1024
 MAX_ENTRIES = 1000
+MAX_NODES_BYTES = 512 * 1024
 MAX_IMAGE_BYTES = 2 * 1024 * 1024
+MAX_VIDEO_BYTES = 12 * 1024 * 1024
+MAX_GALLERY_ITEMS = 5
+MAX_GALLERY_VIDEOS = 2
 SLUG = re.compile(r"[a-z0-9](?:[a-z0-9-]{0,62}[a-z0-9])?")
 ENTRY = re.compile(r"[a-z0-9](?:[a-z0-9-]{0,62}[a-z0-9])?\.json")
 REPOSITORY = re.compile(
@@ -26,7 +30,8 @@ SHA = re.compile(r"[a-f0-9]{40}")
 SHA256 = re.compile(r"[a-f0-9]{64}")
 PATH_PART = re.compile(r"[A-Za-z0-9_.-]+")
 RELEASE_PART = re.compile(r"[A-Za-z0-9_.+~-]+")
-IMAGE_FILENAME = re.compile(r"[A-Za-z0-9][A-Za-z0-9_.-]{0,95}\.(?:png|jpe?g|webp)")
+MEDIA_FILENAME = re.compile(r"[A-Za-z0-9][A-Za-z0-9_.-]{0,95}\.(png|jpe?g|webp|gif|mp4|webm)")
+VIDEO_EXTENSIONS = {"mp4", "webm"}
 SEMVER = re.compile(
     r"(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)"
     r"(?:-([0-9A-Za-z-]+(?:\.[0-9A-Za-z-]+)*))?"
@@ -40,7 +45,7 @@ INDEX_FIELDS = {"id", "repository", "revision"}
 MANIFEST_FIELDS = {"id", "name", "version", "author", "description", "path", "kind", "tags", "license"}
 FIELDS = ("id", "name", "version", "author", "description", "details", "repository",
           "revision", "path", "kind", "tags", "license")
-OPTIONAL = ("download", "image", "imageRevision", "cover", "gallery")
+OPTIONAL = ("download", "image", "imageRevision", "cover", "gallery", "nodes")
 
 
 class CatalogError(ValueError):
@@ -107,6 +112,11 @@ def matches(record, key, pattern, limit, message):
     return value
 
 
+def safe_relative_path(value):
+    return all(part.lower() not in {".", "..", ".git"} and PATH_PART.fullmatch(part)
+               for part in value.split("/"))
+
+
 def parse_index(filename, content):
     try:
         record = parse_record(content, INDEX_FIELDS)
@@ -128,19 +138,68 @@ class NoRedirect(urllib.request.HTTPRedirectHandler):
         return None
 
 
+def is_mp4(content):
+    # Check the major and compatible brands, skipping the four-byte minor version.
+    # Some AVC encoders write M4V / isom / iso2 / avc1 without an mp41/mp42 brand.
+    size = int.from_bytes(content[:4], "big")
+    if not 16 <= size <= min(512, len(content)) or size % 4 or content[4:8] != b"ftyp":
+        return False
+    brands = [content[8:12], *(content[i:i + 4] for i in range(16, size, 4))]
+    return any(brand.startswith(b"mp4") or brand in {b"M4V ", b"avc1"} for brand in brands)
+
+
+def ebml_vint(data, start, *, size=False):
+    width = 9 - data[start].bit_length() if start < len(data) else 9
+    if width > (8 if size else 4) or start + width > len(data):
+        raise ValueError("invalid EBML header")
+    value = int.from_bytes(data[start:start + width], "big")
+    if size:
+        mask = (1 << (7 * width)) - 1
+        value &= mask
+        if value == mask:
+            raise ValueError("unknown EBML element size")
+    return value, start + width
+
+
+def is_webm(content):
+    # Check DocType in the bounded EBML header to distinguish WebM from other EBML files.
+    if not content.startswith(b"\x1a\x45\xdf\xa3"):
+        return False
+    header = content[:512]
+    try:
+        size, start = ebml_vint(header, 4, size=True)
+        end = start + size
+        if end > len(header):
+            return False
+        header = header[:end]
+        while start < end:
+            element, start = ebml_vint(header, start)
+            size, start = ebml_vint(header, start, size=True)
+            if start + size > end:
+                return False
+            if element == 0x4282:
+                return header[start:start + size].rstrip(b"\0") == b"webm"
+            start += size
+    except ValueError:
+        return False
+    return False
+
+
 class AuthorSource:
     def __init__(self, index, fixtures):
         owner, repo = index["repository"].removeprefix("https://github.com/").split("/")
-        self.path = Path(owner, repo, index["revision"], ".efc", "workshop", index["id"])
+        self.path = Path(owner, repo, index["revision"])
+        self.folder = f".efc/workshop/{index['id']}"
         self.fixtures = fixtures
 
-    def url(self, filename):
-        return f"https://raw.githubusercontent.com/{self.path.as_posix()}/{filename}"
+    def url(self, path):
+        return f"https://raw.githubusercontent.com/{self.path.as_posix()}/{path}"
 
-    def read(self, filename, limit):
+    def read(self, filename, limit, *, repository_root=False):
+        path = filename if repository_root else f"{self.folder}/{filename}"
         if self.fixtures is not None:
-            return read_local(self.fixtures / self.path / filename, limit)
-        request = urllib.request.Request(self.url(filename), headers={"User-Agent": "EFC-Workshop-Catalog"})
+            return read_local(self.fixtures / self.path / path, limit)
+        request = urllib.request.Request(self.url(path), headers={"User-Agent": "EFC-Workshop-Catalog"})
         try:
             with urllib.request.build_opener(NoRedirect()).open(request, timeout=15) as response:
                 content = response.read(limit + 1)
@@ -152,20 +211,31 @@ class AuthorSource:
             raise CatalogError(f"{filename!r} exceeds {limit} bytes")
         return content
 
-    def image_url(self, filename):
-        if not isinstance(filename, str) or not IMAGE_FILENAME.fullmatch(filename):
-            raise CatalogError("cover and gallery must be same-folder PNG, JPEG or WebP filenames")
-        content = self.read(filename, MAX_IMAGE_BYTES)
-        suffix = filename.rsplit(".", 1)[1]
+    def media_url(self, filename, *, cover=False):
+        match = MEDIA_FILENAME.fullmatch(filename) if isinstance(filename, str) else None
+        if not match:
+            raise CatalogError("media must use same-folder PNG, JPEG, WebP, GIF, MP4 or WebM filenames")
+        suffix = match[1]
+        video = suffix in VIDEO_EXTENSIONS
+        if cover and video:
+            raise CatalogError("cover must be an image (PNG, JPEG, WebP or GIF)")
+        content = self.read(filename, MAX_VIDEO_BYTES if video else MAX_IMAGE_BYTES)
         if suffix == "png":
             matches_type = content.startswith(b"\x89PNG\r\n\x1a\n")
         elif suffix in {"jpg", "jpeg"}:
             matches_type = content.startswith(b"\xff\xd8\xff")
-        else:
+        elif suffix == "webp":
             matches_type = content.startswith(b"RIFF") and content[8:12] == b"WEBP"
+        elif suffix == "gif":
+            matches_type = content.startswith((b"GIF87a", b"GIF89a"))
+        elif suffix == "mp4":
+            matches_type = is_mp4(content)
+        else:
+            matches_type = is_webm(content)
         if not matches_type:
-            raise CatalogError(f"{filename!r} does not match its image format")
-        return self.url(filename)
+            kind = "video" if video else "image"
+            raise CatalogError(f"{filename!r} does not match its {kind} format")
+        return self.url(f"{self.folder}/{filename}")
 
 
 def materialize(index, fixtures):
@@ -184,11 +254,20 @@ def materialize(index, fixtures):
         text(record, "author", 100)
         text(record, "description", 400)
         path = text(record, "path", 300)
-        if path != "." and any(
-            part.lower() in {".", "..", ".git"} or not PATH_PART.fullmatch(part)
-            for part in path.split("/")
-        ):
+        if path != "." and not safe_relative_path(path):
             raise CatalogError("path must be '.' or a safe relative file or directory")
+        if "nodes" in record:
+            nodes = text(record, "nodes", 300)
+            name = nodes.rsplit("/", 1)[-1]
+            if not safe_relative_path(nodes) or not name.endswith(".py") or name == ".py":
+                raise CatalogError("nodes must be a safe relative path to a .py file")
+            content = source.read(nodes, MAX_NODES_BYTES, repository_root=True)
+            try:
+                module = content.decode("utf-8")
+            except UnicodeDecodeError as exc:
+                raise CatalogError("nodes must be a UTF-8 file") from exc
+            if not module.strip():
+                raise CatalogError("nodes must be a non-empty file")
         if text(record, "kind", 8) not in KINDS:
             raise CatalogError(f"kind must be one of {', '.join(sorted(KINDS))}")
         tags = record["tags"]
@@ -214,14 +293,16 @@ def materialize(index, fixtures):
         record["details"] = source.read("README.md", MAX_ENTRY_BYTES).decode("utf-8").replace("\r\n", "\n").strip()
         text(record, "details", 6000, multiline=True)
         if "cover" in record:
-            record["cover"] = source.image_url(record["cover"])
+            record["cover"] = source.media_url(record["cover"], cover=True)
         if "gallery" in record:
             gallery = record["gallery"]
-            if (not isinstance(gallery, list) or len(gallery) > 5
+            if (not isinstance(gallery, list) or len(gallery) > MAX_GALLERY_ITEMS
                     or not all(isinstance(item, str) for item in gallery)
                     or len(gallery) != len(set(gallery))):
-                raise CatalogError("gallery must contain up to five distinct image filenames")
-            record["gallery"] = [source.image_url(name) for name in gallery]
+                raise CatalogError(f"gallery must contain up to {MAX_GALLERY_ITEMS} distinct media filenames")
+            if sum(name.rsplit(".", 1)[-1] in VIDEO_EXTENSIONS for name in gallery) > MAX_GALLERY_VIDEOS:
+                raise CatalogError(f"gallery must contain at most {MAX_GALLERY_VIDEOS} videos")
+            record["gallery"] = [source.media_url(name) for name in gallery]
     except (ValueError, RecursionError) as exc:
         raise CatalogError(f"{index['id']} ({index['revision']}): {exc}") from exc
     return {key: record[key] for key in (*FIELDS, *OPTIONAL) if key in record}

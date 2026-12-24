@@ -12,6 +12,11 @@ REVISION = "a" * 40
 PNG = base64.b64decode(
     "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+/kXcAAAAASUVORK5CYII="
 )
+# These exercise file signatures; the catalog does not decode frames.
+ANIMATED_WEBP = b"RIFF\x10\0\0\0WEBPVP8X\x0a\0\0\0\x02"
+GIF = b"GIF89a"
+MP4 = b"\0\0\0\x18ftypisom\0\0\0\0isommp41"
+WEBM = b"\x1a\x45\xdf\xa3\x8b\x42\x86\x81\x01\x42\x82\x84webm"
 
 
 def write_json(path, data):
@@ -79,6 +84,8 @@ class WorkshopCatalogTest(unittest.TestCase):
         self.assertEqual(generated["version"], 1)
         self.assertEqual([asset["id"] for asset in generated["assets"]], ["apple", "zebra"])
         first = generated["assets"][0]
+        self.assertNotIn("nodes", first)
+        self.assertNotIn("nodes", generated["assets"][1])
         self.assertEqual(first["details"], "第一段\n\n第二段")
         self.assertEqual(first["path"], "scenarios/exercise.json")
         media = f"https://raw.githubusercontent.com/example/work/{REVISION}/.efc/workshop/apple/"
@@ -128,6 +135,54 @@ class WorkshopCatalogTest(unittest.TestCase):
                 self.asset("sample", **values)
                 self.cli(error=message)
 
+    def test_nodes_path_is_kept_and_source_is_read_from_the_pinned_repository_root(self):
+        nodes = f"{'a' * 150}/{'b' * 146}.py"
+        folder = self.asset("sample", kind="dataset", nodes=nodes)
+        wrong_root = folder / nodes
+        wrong_root.parent.mkdir()
+        wrong_root.write_text("import efc\n", encoding="utf-8")
+        self.cli(error="must be a regular file")
+        module = folder.parents[2] / nodes
+        module.parent.mkdir()
+        # Existence and UTF-8 are checked; even syntactically invalid Python stays data here.
+        module.write_text("def 采样(:\n", encoding="utf-8")
+        self.cli()
+        asset = json.loads(self.catalog.read_text(encoding="utf-8"))["assets"][0]
+        self.assertEqual(asset["nodes"], nodes)
+        self.assertEqual(asset["revision"], REVISION)
+        self.cli("--check")
+
+    def test_rejects_unsafe_nodes_paths(self):
+        for nodes in ("", None, ["nodes.py"], ".", ".py", "code/.py", "nodes.PY",
+                      "nodes.pyc", "nodes.py/", "/nodes.py", "../nodes.py", "./nodes.py",
+                      "code/../nodes.py", ".GiT/nodes.py", "code//nodes.py",
+                      "code\\nodes.py", "code%2fnodes.py", "nodes.py?raw=1",
+                      f"{'a' * 150}/{'b' * 147}.py"):
+            with self.subTest(nodes=nodes):
+                self.asset("sample", nodes=nodes)
+                self.cli(error="nodes must be")
+
+    def test_checks_node_file_type_encoding_and_size(self):
+        module = self.asset("sample", nodes="nodes.py").parents[2] / "nodes.py"
+        module.mkdir()
+        self.cli(error="must be a regular file")
+        module.rmdir()
+        target = module.with_name("target.py")
+        target.write_bytes(b"# Target")
+        module.symlink_to(target.name)
+        self.cli(error="must be a regular file")
+        module.unlink()
+        for content, message in ((b"", "non-empty"), (b" \r\n\t", "non-empty"),
+                                 (b"\xff", "UTF-8")):
+            with self.subTest(content=content):
+                module.write_bytes(content)
+                self.cli(error=message)
+        module.write_bytes(b"#" * (512 * 1024))
+        self.cli()
+        with module.open("ab") as handle:
+            handle.write(b"x")
+        self.cli(error="exceeds 524288 bytes")
+
     def test_checks_image_type_and_size(self):
         folder = self.asset("sample", cover="cover.png")
         cover = folder / "cover.png"
@@ -135,6 +190,61 @@ class WorkshopCatalogTest(unittest.TestCase):
         self.cli(error="does not match its image format")
         cover.write_bytes(PNG + b"\0" * (2 * 1024 * 1024))
         self.cli(error="exceeds")
+
+    def test_mixed_gallery_keeps_order_and_pins_media_to_the_asset_commit(self):
+        files = {"demo.mp4": MP4, "motion.webp": ANIMATED_WEBP, "replay.webm": WEBM,
+                 "detail.gif": GIF, "overview.jpg": b"\xff\xd8\xff"}
+        folder = self.asset("sample", cover="cover.gif", gallery=list(files))
+        for name, content in (files | {"cover.gif": GIF}).items():
+            (folder / name).write_bytes(content)
+        self.cli()
+        asset = json.loads(self.catalog.read_text())["assets"][0]
+        prefix = f"https://raw.githubusercontent.com/example/work/{REVISION}/.efc/workshop/sample/"
+        self.assertEqual(asset["cover"], prefix + "cover.gif")
+        self.assertEqual(asset["gallery"], [prefix + name for name in files])
+        self.cli("--check")
+
+    def test_rejects_invalid_media_lists_and_filenames(self):
+        for values, message in (
+            ({"cover": "clip.mp4"}, "cover must be an image"),
+            ({"gallery": ["clip.mp4", "second.webm", "third.mp4"]}, "at most 2 videos"),
+            ({"gallery": [f"{n}.png" for n in range(6)]}, "up to 5 distinct"),
+            ({"gallery": ["clip.mp4", "clip.mp4"]}, "up to 5 distinct"),
+            ({"gallery": [{"url": "clip.mp4"}]}, "up to 5 distinct"),
+            ({"gallery": ["https://example.org/clip.mp4"]}, "same-folder"),
+            ({"gallery": ["clip.mp4?download=1"]}, "same-folder"),
+            ({"gallery": ["../clip.mp4"]}, "same-folder"),
+            ({"gallery": ["a" * 97 + ".mp4"]}, "same-folder"),
+        ):
+            with self.subTest(values=values):
+                self.asset("sample", **values)
+                self.cli(error=message)
+
+    def test_checks_video_signatures_and_size(self):
+        folder = self.asset("sample", gallery=["apple.mp4", "avc.mp4"])
+        (folder / "apple.mp4").write_bytes(b"\0\0\0\x1cftypM4V \0\0\0\0isomiso2avc1")
+        (folder / "avc.mp4").write_bytes(MP4.replace(b"mp41", b"avc1"))
+        self.cli()
+        for name, invalid in (
+            ("clip.mp4", PNG),
+            ("clip.mp4", MP4.replace(b"mp41", b"avif")),
+            ("clip.mp4", b"\0\0\0\x20" + MP4[4:]),
+            ("clip.webm", WEBM.replace(b"\x8b", b"\x8f").replace(b"\x84webm", b"\x88matroska")),
+            ("clip.webm", WEBM[:-1]),
+        ):
+            with self.subTest(name=name, invalid=invalid):
+                folder = self.asset("sample", gallery=[name])
+                (folder / name).write_bytes(invalid)
+                self.cli(error="does not match its video format")
+        folder = self.asset("sample", gallery=["clip.mp4"])
+        clip = folder / "clip.mp4"
+        with clip.open("wb") as fixture:
+            fixture.write(MP4)
+            fixture.truncate(12 * 1024 * 1024)
+        self.cli()
+        with clip.open("r+b") as fixture:
+            fixture.truncate(12 * 1024 * 1024 + 1)
+        self.cli(error="exceeds 12582912 bytes")
 
     def test_team_image_pins_its_own_build_revision(self):
         image = f"ghcr.io/example/work@sha256:{'e' * 64}"
