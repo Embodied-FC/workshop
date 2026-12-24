@@ -21,6 +21,30 @@
       "cover": "https://raw.githubusercontent.com/Embodied-FC/starter-team/b22ff609953b464821a7fb2c42d1bbc420d61b8a/.efc/workshop/starter-team/cover.png"
     },
     {
+      "id": "t2-motion",
+      "name": "T2 Motion",
+      "version": "1.1.0",
+      "author": "Embodied FC",
+      "description": "使用本地 Booster T2 固件驱动仿真机器人，支持步行与跑动、传射、双向起身、舞蹈、跑酷、庆祝及上肢控制。仅分发推理代码，需自行获取固件。",
+      "details": "## 在本地运行 T2 Motion\n\n1. 检出本资产，在源码目录使用运行球员的 Python 3.11+ 环境执行 `python -m pip install .`。\n2. 从 Booster 官方固件升级页面取得 T2 v1.9.0.6（05368，Ubuntu 24.04 AArch64）的原始 OTA。固件和权重不随资产分发。\n3. 本机安装 `zstd`，执行 `python -m efc_t2_motion --extract /path/to/firmware.run \"$HOME/.efc/t2-05368\"`。选择尚不存在的目标目录。程序先校验整包，再读取配置和 43 份模型与轨迹，不执行安装器。旧版仅有六份文件的目录需重新提取到新位置。\n4. 运行 `export EFC_T2_FIRMWARE_DIR=\"$HOME/.efc/t2-05368\"`，然后运行 `python -m efc_t2_motion --verify-all`。应看到 43 个文件校验成功并输出 31 个关节目标。`python -m efc_t2_motion --list` 可独立列出动作。\n\n每台机器人创建一个 `Motion(Firmware())`，每 20 ms 将新传感器状态 `p` 传入 `motion.step(p, 动作)`，把返回的关节目标施加给仿真器。连续调用同一个编号推进动作；读取 `finished`、`holding` 和 `failure_reason` 决定何时切换。步态、传射、头部和手臂指令见源码仓库 README。仿真中的动作可按需接入球员应用。\n\n| 编号 | 全身动作 |\n| --- | --- |\n| 1–5 | 挥手、抬手致意并保持、放手、拉弓庆祝、舞蹈 |\n| 6–8 | 仰卧起身、俯卧起身、躺下。稳定倒地后可传 `get_up` 自动选方向 |\n| 9–14 | 托马斯、腾空翻转、Take 064、Take 101、鲤鱼打挺、SIU 庆祝 |\n\n已有完整解包目录时，可直接把 `EFC_T2_FIRMWARE_DIR` 指向包含 `booster/` 的目录。Python 调用示例和官方获取渠道见仓库 README。代码采用 MITNC-1.0，固件遵循厂商条款。",
+      "repository": "https://github.com/Embodied-FC/t2-motion",
+      "revision": "39e555f0d87d7f67af66f967eb2b85213648d9c9",
+      "path": ".",
+      "kind": "motion",
+      "tags": [
+        "t2",
+        "walk",
+        "run",
+        "shoot",
+        "cts",
+        "get-up",
+        "dance",
+        "parkour",
+        "gestures"
+      ],
+      "license": "LicenseRef-MITNC-1.0"
+    },
+    {
       "id": "walk-starter",
       "name": "Walk Starter",
       "version": "1.0.0",
