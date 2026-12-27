@@ -2,6 +2,62 @@
   "version": 1,
   "assets": [
     {
+      "id": "booster-t1",
+      "name": "Booster T1 (23 DoF)",
+      "version": "1.0.0",
+      "author": "Booster Robotics (model), Embodied FC (Arena adaptation)",
+      "description": "Booster T1 公开 23 自由度机体，含 MuJoCo 模型、IMU、相机配置和 Booster 原厂 ROS 2 串联关节驱动，支持原厂 SDK 查询与切换 Prepare、Custom、Damping 模式。",
+      "details": "## Booster T1（23 自由度）\n\n下载[已安装的机体库](https://github.com/Embodied-FC/robot-bodies/releases/tag/v1.0.0)，解压后将 `EFC_ROBOT_ASSETS` 指向 `robot-assets`，重启 Arena，选择 `booster-t1/1.0.0`。包内有公开 MuJoCo 模型、网格、IMU、相机参数和原厂话题适配驱动源码。行走、起身和决策由外部程序提供。\n\n| ROS 2 话题 | 消息 | 相对机器人程序 |\n| --- | --- | --- |\n| `/low_state` | `booster_interface/msg/LowState` | 订阅关节与 IMU，best effort |\n| `/joint_ctrl` | `booster_interface/msg/LowCmd` | 发布 23 关节串联指令，reliable |\n\n机器人端在 ROS 2 Humble 或 Kilted 下准备 `booster_interface`、`booster_msgs`、`rclpy` 和 [Arena ROS 传输包](https://github.com/Embodied-FC/arena/tree/v0.3.1/ros)。加载这些依赖后，在独立的 ROS 工作区中构建：\n\n```sh\ncolcon build --base-paths \"$EFC_ROBOT_ASSETS/booster-t1/source/booster-t1/driver\" --packages-select efc_booster_t1_driver\nsource install/local_setup.bash\n```\n\n每席在独立的本机 ROS 域中运行驱动和程序。虚拟固件初始为 `Prepare`。通过 Booster SDK 的 `B1LocoClient` 查询模式并切入 `Custom`，等待新的 `/low_state` 再发控制。兼容 `mode/weight` 为 `0/0` 或 `1/1` 的串联指令。退出时切到 `Damping`。不提供原厂高层步态或 ROS 相机流。见[接入细节及上游来源](../../../booster-t1/README.md)。模型为 BSD-3-Clause，参考数据为 Apache-2.0，驱动为 MIT。",
+      "repository": "https://github.com/Embodied-FC/robot-bodies",
+      "revision": "e60ada0a7b88b1fe4c9b6cca9cf844eda45d830e",
+      "path": "booster-t1",
+      "kind": "robot",
+      "tags": [
+        "booster",
+        "humanoid",
+        "mujoco",
+        "robot-body"
+      ],
+      "license": "BSD-3-Clause AND Apache-2.0 AND MIT"
+    },
+    {
+      "id": "booster-t2",
+      "name": "Booster T2 (31 DoF)",
+      "version": "1.0.0",
+      "author": "Booster Robotics (model), Embodied FC (Arena adaptation)",
+      "description": "Booster T2 公开 31 自由度机体，含 MuJoCo 模型、IMU、相机配置、力矩速度限制和 Booster 原厂 ROS 2 串联关节驱动，支持原厂 SDK 查询与切换 Prepare、Custom、Damping 模式。",
+      "details": "## Booster T2（31 自由度）\n\n下载[已安装的机体库](https://github.com/Embodied-FC/robot-bodies/releases/tag/v1.0.0)，解压后将 `EFC_ROBOT_ASSETS` 指向 `robot-assets`，重启 Arena，选择 `booster-t2/1.0.0`。包内有公开 MuJoCo 模型、网格、IMU、相机参数和原厂话题适配驱动源码。行走、起身和决策由外部程序提供。\n\n| ROS 2 话题 | 消息 | 相对机器人程序 |\n| --- | --- | --- |\n| `/low_state` | `booster_interface/msg/LowState` | 订阅关节与 IMU，best effort |\n| `/joint_ctrl` | `booster_interface/msg/LowCmd` | 发布 31 关节串联指令，reliable |\n\n机器人端在 ROS 2 Humble 或 Kilted 下准备 `booster_interface`、`booster_msgs`、`rclpy` 和 [Arena ROS 传输包](https://github.com/Embodied-FC/arena/tree/v0.3.1/ros)。加载这些依赖后，在独立的 ROS 工作区中构建：\n\n```sh\ncolcon build --base-paths \"$EFC_ROBOT_ASSETS/booster-t2/source/booster-t2/driver\" --packages-select efc_booster_t2_driver\nsource install/local_setup.bash\n```\n\n每席在独立的本机 ROS 域中运行驱动和程序。虚拟固件初始为 `Prepare`。通过 Booster SDK 的 `B1LocoClient` 查询模式并切入 `Custom`，等待新的 `/low_state` 再发控制。兼容 `mode/weight` 为 `0/0` 或 `1/1` 的串联指令。退出时切到 `Damping`。不提供原厂高层步态或 ROS 相机流。见[接入细节及上游来源](../../../booster-t2/README.md)。模型为 BSD-3-Clause，参考数据为 Apache-2.0，驱动为 MIT。",
+      "repository": "https://github.com/Embodied-FC/robot-bodies",
+      "revision": "e60ada0a7b88b1fe4c9b6cca9cf844eda45d830e",
+      "path": "booster-t2",
+      "kind": "robot",
+      "tags": [
+        "booster",
+        "humanoid",
+        "mujoco",
+        "robot-body"
+      ],
+      "license": "BSD-3-Clause AND Apache-2.0 AND MIT"
+    },
+    {
+      "id": "scout",
+      "name": "Scout (16 DoF)",
+      "version": "1.0.0",
+      "author": "Embodied FC contributors",
+      "description": "Embodied FC 自制的 16 自由度人形机体，使用 MuJoCo 基本几何体和 EFC 标准接口，无需厂商模型或消息包。",
+      "details": "## Scout（16 自由度）\n\nEmbodied FC 自制的橙色人形机器人，使用 MuJoCo 基本几何体，包含 16 个关节、IMU 和头部相机安装位。适合在没有厂商机体文件或消息包的情况下调试虚拟硬件接入。它没有对应的实体机型。\n\n下载[已安装的机体库](https://github.com/Embodied-FC/robot-bodies/releases/tag/v1.0.0)，解压后将 `EFC_ROBOT_ASSETS` 指向 `robot-assets`，重启 Arena，选择 `scout/1.0.0`。使用 [EFC 默认 ROS 2 接口](https://github.com/Embodied-FC/arena/tree/v0.3.1/ros) 时，机器人程序订阅 `/low_state` 并通过 `/low_cmd` 下发关节指令。\n\n机体包含复位姿态和 PD 参数，行走、踢球和决策需另接控制器。[模型与源码](../../../scout)使用 [MIT 许可证](../../../scout/LICENSE)。",
+      "repository": "https://github.com/Embodied-FC/robot-bodies",
+      "revision": "e60ada0a7b88b1fe4c9b6cca9cf844eda45d830e",
+      "path": "scout",
+      "kind": "robot",
+      "tags": [
+        "humanoid",
+        "mujoco",
+        "example"
+      ],
+      "license": "MIT"
+    },
+    {
       "id": "starter-team",
       "name": "EFC Starter Team",
       "version": "1.0.0",
@@ -51,6 +107,27 @@
         "https://raw.githubusercontent.com/Embodied-FC/t2-motion/c155b8794d4ee31f98223e34a7542dd112816eee/.efc/workshop/t2-motion/dance.webp"
       ],
       "nodes": "efc_t2_nodes.py"
+    },
+    {
+      "id": "unitree-g1",
+      "name": "Unitree G1 (29 DoF)",
+      "version": "1.0.0",
+      "author": "Unitree Robotics, MuJoCo Menagerie, Embodied FC",
+      "description": "宇树 G1 29 自由度 MuJoCo 身体与原厂 ROS 2 串联关节接口。通过 unitree_hg 的 /lowstate 和 /lowcmd 连接 Arena 仿真；需另配运动控制程序。",
+      "details": "## Unitree G1（29 自由度）\n\n宇树 G1 的仿真身体，来自固定版本的 [MuJoCo Menagerie](https://github.com/google-deepmind/mujoco_menagerie/tree/0b8773ab17a2472e819ac366cd9f73d4df352435/unitree_g1)。包含 29 个关节、原始网格和碰撞形状，以及在 Arena 中使用原厂 ROS 2 低层接口的仿真驱动。\n\n| 话题 | 消息 |\n| --- | --- |\n| `/lowstate` | `unitree_hg/msg/LowState` |\n| `/lowcmd` | `unitree_hg/msg/LowCmd` |\n\n下载[已安装的机体库](https://github.com/Embodied-FC/robot-bodies/releases/tag/v1.0.0)，解压后将 `EFC_ROBOT_ASSETS` 指向 `robot-assets`，重启 Arena，在比赛席位选用 `unitree-g1/1.0.0`，在 ROS 2 环境审查、构建并授权 `efc_unitree_g1_driver:driver`。驱动依赖 `unitree_hg`、`rclpy`、`ament_cmake` 和 Arena 的 `efc_arena_driver`；适用于串联 PR 模式，只提供上表的原厂低层话题。见[构建、席位授权与接口说明](../../../unitree-g1/README.md)。行走、踢球和起身需另外提供运控程序。\n\n模型以 [BSD-3-Clause](../../../unitree-g1/LICENSE) 发布；驱动以 [MIT](../../../unitree-g1/driver/LICENSE) 发布，并附 [Unitree 许可](../../../unitree-g1/driver/LICENSE.unitree.txt)。",
+      "repository": "https://github.com/Embodied-FC/robot-bodies",
+      "revision": "e60ada0a7b88b1fe4c9b6cca9cf844eda45d830e",
+      "path": "unitree-g1",
+      "kind": "robot",
+      "tags": [
+        "unitree",
+        "g1",
+        "humanoid",
+        "mujoco",
+        "29-dof",
+        "ros2"
+      ],
+      "license": "BSD-3-Clause AND MIT"
     },
     {
       "id": "walk-starter",
