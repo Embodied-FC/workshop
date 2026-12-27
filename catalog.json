@@ -23,12 +23,12 @@
     {
       "id": "booster-t2",
       "name": "Booster T2 (31 DoF)",
-      "version": "1.0.0",
+      "version": "1.0.1",
       "author": "Booster Robotics (model), Embodied FC (Arena adaptation)",
-      "description": "Booster T2 公开 31 自由度机体，含 MuJoCo 模型、IMU、相机配置、力矩速度限制和 Booster 原厂 ROS 2 串联关节驱动，支持原厂 SDK 查询与切换 Prepare、Custom、Damping 模式。",
-      "details": "## Booster T2（31 自由度）\n\n下载[已安装的机体库](https://github.com/Embodied-FC/robot-bodies/releases/tag/v1.0.0)，解压后将 `EFC_ROBOT_ASSETS` 指向 `robot-assets`，重启 Arena，选择 `booster-t2/1.0.0`。包内有公开 MuJoCo 模型、网格、IMU、相机参数和原厂话题适配驱动源码。行走、起身和决策由外部程序提供。\n\n| ROS 2 话题 | 消息 | 相对机器人程序 |\n| --- | --- | --- |\n| `/low_state` | `booster_interface/msg/LowState` | 订阅关节与 IMU，best effort |\n| `/joint_ctrl` | `booster_interface/msg/LowCmd` | 发布 31 关节串联指令，reliable |\n\n机器人端在 ROS 2 Humble 或 Kilted 下准备 `booster_interface`、`booster_msgs`、`rclpy` 和 [Arena ROS 传输包](https://github.com/Embodied-FC/arena/tree/v0.3.1/ros)。加载这些依赖后，在独立的 ROS 工作区中构建：\n\n```sh\ncolcon build --base-paths \"$EFC_ROBOT_ASSETS/booster-t2/source/booster-t2/driver\" --packages-select efc_booster_t2_driver\nsource install/local_setup.bash\n```\n\n每席在独立的本机 ROS 域中运行驱动和程序。虚拟固件初始为 `Prepare`。通过 Booster SDK 的 `B1LocoClient` 查询模式并切入 `Custom`，等待新的 `/low_state` 再发控制。兼容 `mode/weight` 为 `0/0` 或 `1/1` 的串联指令。退出时切到 `Damping`。不提供原厂高层步态或 ROS 相机流。见[接入细节及上游来源](../../../booster-t2/README.md)。模型为 BSD-3-Clause，参考数据为 Apache-2.0，驱动为 MIT。",
+      "description": "Booster T2 公开 31 自由度机体，含银灰石墨与瓷白外观、队色肩甲、MuJoCo 模型、IMU、相机配置、力矩速度限制和原厂 ROS 2 串联关节驱动，支持 Booster SDK 查询与切换 Prepare、Custom、Damping 模式。",
+      "details": "## Booster T2（31 自由度）\n\n机体包 `1.0.1` 为观战和回放加入 Silver/Graphite v3 银灰石墨材质，可切换到瓷白外观。肩甲跟随队色，完整和轻量两档均使用本机型的网格。比赛席位仍选 `booster-t2/1.0.0`。\n\n从 [v1.0.1 发行页](https://github.com/Embodied-FC/robot-bodies/releases/tag/v1.0.1) 下载 `efc-booster-t2-1.0.1.zip` 或四机体合集，将 `EFC_ROBOT_ASSETS` 指向解压后的 `robot-assets`，重启 Arena。包内有公开 MuJoCo 模型、网格、IMU、相机参数和原厂话题适配驱动源码。行走、起身和决策由外部程序提供。\n\n| ROS 2 话题 | 消息 | 相对机器人程序 |\n| --- | --- | --- |\n| `/low_state` | `booster_interface/msg/LowState` | 订阅关节与 IMU，best effort |\n| `/joint_ctrl` | `booster_interface/msg/LowCmd` | 发布 31 关节串联指令，reliable |\n\n机器人端在 ROS 2 Humble 或 Kilted 下准备 `booster_interface`、`booster_msgs`、`rclpy` 和 [Arena ROS 传输包](https://github.com/Embodied-FC/arena/tree/v0.3.1/ros)。加载这些依赖后，在独立的 ROS 工作区中构建：\n\n```sh\ncolcon build --base-paths \"$EFC_ROBOT_ASSETS/booster-t2/source/booster-t2/driver\" --packages-select efc_booster_t2_driver\nsource install/local_setup.bash\n```\n\n每席在独立的本机 ROS 域中运行驱动和程序。虚拟固件初始为 `Prepare`。通过 Booster SDK 的 `B1LocoClient` 查询模式并切入 `Custom`，等待新的 `/low_state` 再发控制。兼容 `mode/weight` 为 `0/0` 或 `1/1` 的串联指令。退出时切到 `Damping`。不提供原厂高层步态或 ROS 相机流。见[接入细节及上游来源](../../../booster-t2/README.md)。模型为 BSD-3-Clause，参考数据为 Apache-2.0，驱动为 MIT。thu-rcl 的 T2Appearance 材质未单独声明许可。",
       "repository": "https://github.com/Embodied-FC/robot-bodies",
-      "revision": "e60ada0a7b88b1fe4c9b6cca9cf844eda45d830e",
+      "revision": "b66f006b49955c3fbf452b434d47de3f5c53be40",
       "path": "booster-t2",
       "kind": "robot",
       "tags": [
@@ -37,7 +37,7 @@
         "mujoco",
         "robot-body"
       ],
-      "license": "BSD-3-Clause AND Apache-2.0 AND MIT"
+      "license": "BSD-3-Clause AND Apache-2.0 AND MIT; T2Appearance: NOASSERTION"
     },
     {
       "id": "scout",
